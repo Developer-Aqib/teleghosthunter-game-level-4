@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TeleGhostHunter: Level 4</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* --- CSS STYLING (Fullscreen Engine) --- */
+        body {
+            background-color: #0f172a;
+            color: #1e293b;
+            font-family: 'Orbitron', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            background: #bae6fd; /* Matching Sky Bottom */
+            overflow: hidden;
+        }
+
+        /* HUD Overlay */
+        .hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 30px;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .score-box {
+            background: rgba(255, 255, 255, 0.85);
+            border: 3px solid #00d2ff;
+            padding: 15px 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 15px rgba(0, 210, 255, 0.3);
+            text-align: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .score-label {
+            font-size: 0.9rem;
+            color: #2563eb;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        .score-value {
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: #0f172a;
+            text-shadow: 0 0 5px #00d2ff;
+        }
+
+        .combo-box {
+            text-align: right;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .combo-box.active { opacity: 1; }
+
+        .combo-count {
+            font-size: 3rem;
+            color: #ff0055;
+            font-weight: 900;
+            text-shadow: 2px 2px 0 #fff;
+            transform: skew(-10deg);
+        }
+        
+        .combo-label {
+            color: #333;
+            font-size: 1.2rem;
+            letter-spacing: 3px;
+            font-weight: bold;
+        }
+
+        /* Canvas */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: none;
+            /* Gradient matching provided code */
+            background: linear-gradient(to bottom, #0ea5e9 0%, #bae6fd 100%);
+        }
+
+        /* Modals/Overlays */
+        .overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            border: 4px solid #00d2ff;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            z-index: 100;
+            display: none;
+            box-shadow: 0 0 60px rgba(0, 210, 255, 0.4);
+            min-width: 350px;
+            max-width: 90%;
+        }
+
+        .overlay h2 {
+            font-size: 3rem;
+            margin: 0 0 10px 0;
+            background: linear-gradient(to right, #00d2ff, #2563eb);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .overlay p {
+            font-size: 1.2rem;
+            color: #475569;
+            margin-bottom: 30px;
+            font-weight: bold;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #00d2ff, #2563eb);
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.3rem;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: bold;
+            color: #fff;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.2s;
+            text-transform: uppercase;
+            box-shadow: 0 4px 15px rgba(0, 210, 255, 0.3);
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(0, 210, 255, 0.6);
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Animations */
+        @keyframes popIn {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            80% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+
+        .modal-animate {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+    </style>
+    <script>
+        document.addEventListener('contextmenu', function(e) {
+        e.preventDefault();
+        }, false);
+        
+        document.addEventListener('keydown', (event) => {
+    // Check for F12
+    if (event.key === "F12") {
+        event.preventDefault();
+    }
+
+    // Check for Ctrl+Shift+I (Inspect), Ctrl+Shift+J (Console), or Ctrl+U (Source)
+    if (event.ctrlKey && (event.shiftKey && (event.key === 'I' || event.key === 'J') || event.key === 'U')) {
+        event.preventDefault();
+    }
+});
+    </script>
+</head>
+<body>
+
+<div class="game-container">
+    <!-- HUD -->
+    <div class="hud">
+        <div class="score-box">
+            <div class="score-label">Points</div>
+            <div class="score-value" id="scoreValue">0</div>
+        </div>
+        <div class="combo-box" id="comboBox">
+            <div class="combo-count" id="comboValue">2x</div>
+            <div class="combo-label">COMBO!</div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Start Screen -->
+    <div id="startScreen" class="overlay modal-animate" style="display: block;">
+        <h2>LEVEL 4: HIGH NOON</h2>
+        <p>Mission: Anomaly Containment</p>
+        <p style="font-size: 0.9rem; color: #64748b; margin-top: -20px;">Target the Glitches • Ghost Active</p>
+        <button class="btn" onclick="startGame()">Initiate</button>
+    </div>
+
+    <!-- Win Screen -->
+    <div id="winScreen" class="overlay">
+        <h2>FINAL VICTORY!</h2>
+        <p>Metropolis Secured.</p>
+        <div style="font-size: 2rem; margin-bottom: 30px; color: #00d2ff;" id="finalScore"></div>
+        <button class="btn" onclick="resetGame()">New Game</button>
+    </div>
+</div>
+
+<script>
+    /** * GAME CONFIGURATION 
+     */
+    const TARGET_SCORE = 40; 
+    const GHOST_BASE_TIME = 1000; 
+    const ANOMALY_RADIUS = 30; // Matched provided code
+
+    // Environment Colors (Strictly from provided code)
+    const COLORS = {
+        skyTop: '#0ea5e9',
+        skyBot: '#bae6fd',
+        sun: '#fffbeb',
+        sunGlow: '#fde047',
+        roadBg: '#cbd5e1',
+        roadMain: '#334155',
+        roadLine: '#ffffff',
+        crosshair: '#00d2ff',
+        crosshairRing: '#2563eb'
+    };
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    let gameState = {
+        active: false,
+        score: 0,
+        combo: 0,
+        lastHitTime: 0,
+        width: 0,
+        height: 0,
+        roadOffset: 0,
+        mouseX: 0,
+        mouseY: 0,
+        shake: 0
+    };
+
+    let ghost = {
+        x: 0,
+        y: 0,
+        radius: 35,
+        visible: true,
+        lastTeleport: 0,
+        hoverOffset: 0
+    };
+
+    let objects = {
+        buildings: [], 
+        particles: [],
+        floatingTexts: [],
+        anomalies: []
+    };
+
+    let audioCtx = null;
+
+    // --- INIT ---
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        gameState.width = canvas.width;
+        gameState.height = canvas.height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function startGame() {
+        if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if(audioCtx.state === 'suspended') audioCtx.resume();
+
+        // Init Speech
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.getVoices();
+        }
+
+        document.getElementById('startScreen').style.display = 'none';
+        document.getElementById('winScreen').style.display = 'none';
+        
+        resetState();
+        gameState.active = true;
+        
+        // Spawn initial buildings
+        for(let i=0; i<40; i++) {
+            const horizon = gameState.height * 0.35;
+            const y = horizon + Math.random() * (gameState.height - horizon);
+            objects.buildings.push(createBuilding(y));
+        }
+        
+        teleportGhost();
+        playVoiceLocal("Mission start. Targets acquired.");
+        gameLoop();
+    }
+
+    function resetGame() {
+        startGame();
+    }
+
+    function resetState() {
+        gameState.score = 0;
+        gameState.combo = 0;
+        gameState.roadOffset = 0;
+        gameState.shake = 0;
+        objects.particles = [];
+        objects.floatingTexts = [];
+        objects.buildings = [];
+        objects.anomalies = [];
+        updateUI();
+    }
+
+    // --- SOUNDS (EXACTLY AS PROVIDED) ---
+    function playSound(freq, type, duration, vol = 0.1) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playHitSound() {
+        playSound(440, 'sine', 0.2);
+        setTimeout(() => playSound(880, 'sine', 0.2), 50);
+    }
+
+    function playMissSound() {
+        playSound(150, 'sawtooth', 0.3, 0.05);
+    }
+
+    function playAnomalySound() {
+        playSound(200, 'square', 0.5, 0.05);
+        playSound(600, 'square', 0.5, 0.05);
+    }
+
+    function playVoiceLocal(text, pitch = 1.0) {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            const voices = window.speechSynthesis.getVoices();
+            const preferredVoice = voices.find(v => v.name.includes('Male') || v.name.includes('David') || v.name.includes('Google US English'));
+            if (preferredVoice) utterance.voice = preferredVoice;
+            utterance.pitch = pitch;
+            utterance.rate = 1.2;
+            utterance.volume = 1.0;
+            window.speechSynthesis.speak(utterance);
+        }
+    }
+
+    // --- GAME LOGIC ---
+    function update() {
+        if (!gameState.active) return;
+
+        const horizonY = gameState.height * 0.35;
+
+        // Scroll Road
+        gameState.roadOffset = (gameState.roadOffset + 6) % 90; // SCROLL_SPEED 6 from code
+
+        if (Date.now() - ghost.lastTeleport > 1000) { // GHOST_TELEPORT_INTERVAL 1000
+            teleportGhost();
+        }
+
+        // Building Logic
+        if (Math.random() < 0.15) { 
+            objects.buildings.push(createBuilding(horizonY + 2)); 
+        }
+
+        objects.buildings.forEach(b => {
+            const distFactor = (b.y - horizonY) / (gameState.height - horizonY);
+            // Parallax scroll logic
+            const moveSpeed = b.speed * (0.1 + (distFactor * 3.5));
+            b.y += moveSpeed;
+        });
+
+        objects.buildings = objects.buildings.filter(b => b.y < gameState.height + 400);
+        objects.buildings.sort((a,b) => a.y - b.y);
+
+        // Update Anomalies
+        for (let i = objects.anomalies.length - 1; i >= 0; i--) {
+            const a = objects.anomalies[i];
+            a.life -= 0.01;
+            // Wiggle
+            a.x += Math.sin(Date.now()/100) * 2;
+            if (a.life <= 0) objects.anomalies.splice(i, 1);
+        }
+
+        // Particles
+        objects.particles.forEach(p => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.life -= 0.02;
+            p.vy += 0.2; 
+        });
+        objects.particles = objects.particles.filter(p => p.life > 0);
+
+        // Floating Text
+        objects.floatingTexts.forEach(t => {
+            t.y -= 1.5;
+            t.life -= 0.02;
+            t.scale = Math.min(1.5, t.scale + 0.05);
+        });
+        objects.floatingTexts = objects.floatingTexts.filter(t => t.life > 0);
+
+        // Ghost Hover
+        ghost.hoverOffset = Math.sin(Date.now() / 200) * 8;
+
+        // Shake
+        if (gameState.shake > 0) gameState.shake *= 0.9;
+        if (gameState.shake < 0.5) gameState.shake = 0;
+    }
+
+    function createBuilding(y) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        // Exact HSL logic from provided code
+        const h = 200 + Math.random() * 20;
+        const s = 30 + Math.random() * 20;
+        const l = 60 + Math.random() * 20;
+        
+        return {
+            y: y,
+            side: side,
+            speed: 6 + Math.random() * 2,
+            width: 80 + Math.random() * 120,
+            height: 500 + Math.random() * 700,
+            color: `hsl(${h}, ${s}%, ${l}%)`,
+            windowColor: Math.random() > 0.8 ? '#ffffff' : '#4b5563'
+        };
+    }
+
+    function teleportGhost() {
+        const horizon = gameState.height * 0.35;
+        ghost.x = (gameState.width * 0.2) + Math.random() * (gameState.width * 0.6);
+        ghost.y = horizon + Math.random() * (gameState.height * 0.5);
+        ghost.lastTeleport = Date.now();
+        
+        // Add spawn effect
+        spawnParticles(ghost.x, ghost.y, 10, 'rgba(255,255,255,0.5)');
+
+        if (Math.random() > 0.6) {
+            spawnAnomaly();
+        }
+    }
+
+    function spawnAnomaly() {
+        const horizon = gameState.height * 0.35;
+        objects.anomalies.push({
+            x: (gameState.width * 0.2) + Math.random() * (gameState.width * 0.6),
+            y: horizon + Math.random() * (gameState.height * 0.5),
+            life: 1.5,
+            hue: Math.random() * 360,
+            rot: 0
+        });
+    }
+
+    function spawnParticles(x, y, count, color) {
+        for (let i = 0; i < count; i++) {
+            objects.particles.push({
+                x: x,
+                y: y,
+                vx: (Math.random() - 0.5) * 15,
+                vy: (Math.random() - 0.5) * 15,
+                life: 1.0,
+                color: color,
+                size: Math.random() * 6 + 2
+            });
+        }
+    }
+
+    function spawnFloatingText(text, x, y, color) {
+        objects.floatingTexts.push({
+            text: text,
+            x: x,
+            y: y,
+            life: 1.0,
+            color: color,
+            scale: 0.5
+        });
+    }
+
+    function handleClick(e) {
+        if (!gameState.active) return;
+        
+        gameState.shake = 5;
+        // Note: Using generic shoot sound not defined in provided code, 
+        // falling back to a simple synth call similar to Level 1
+        playSound(600, 'square', 0.1); 
+
+        const rect = canvas.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        const clickY = e.clientY - rect.top;
+
+        spawnParticles(gameState.width/2, gameState.height, 5, '#fff');
+
+        // CHECK ANOMALIES FIRST
+        let hitAnomaly = false;
+        for (let i = objects.anomalies.length - 1; i >= 0; i--) {
+            const a = objects.anomalies[i];
+            const dist = Math.sqrt((clickX - a.x)**2 + (clickY - a.y)**2);
+            
+            if (dist < ANOMALY_RADIUS + 10) {
+                // Hit Anomaly
+                gameState.score += 3;
+                playAnomalySound();
+                playVoiceLocal("Anomaly eliminated.", 1.2);
+                spawnParticles(a.x, a.y, 20, `hsl(${a.hue}, 100%, 50%)`);
+                spawnFloatingText("+3", a.x, a.y, `hsl(${a.hue}, 100%, 50%)`);
+                objects.anomalies.splice(i, 1);
+                hitAnomaly = true;
+                updateUI();
+                break;
+            }
+        }
+
+        if (hitAnomaly) return;
+
+        // CHECK GHOST
+        const dx = clickX - ghost.x;
+        const dy = clickY - (ghost.y + ghost.hoverOffset);
+        const dist = Math.sqrt(dx*dx + dy*dy);
+
+        if (dist < ghost.radius) {
+            gameState.score++;
+            updateUI();
+            playHitSound();
+            playVoiceLocal("Target down.", 1.0);
+            
+            // Visuals
+            gameState.shake = 15;
+            spawnParticles(ghost.x, ghost.y, 25, '#2563eb');
+            spawnFloatingText("TARGET DOWN!", ghost.x, ghost.y - 50, '#2563eb');
+            
+            // Combo
+            const now = Date.now();
+            if (now - gameState.lastHitTime < 2500) gameState.combo++;
+            else gameState.combo = 1;
+            gameState.lastHitTime = now;
+            if (gameState.combo > 1) spawnFloatingText(`${gameState.combo}x COMBO`, ghost.x, ghost.y - 80, '#ff0055');
+            updateUI();
+
+            teleportGhost();
+
+            if (gameState.score >= TARGET_SCORE) winGame();
+
+        } else {
+            playMissSound();
+            playVoiceLocal("You missed.", 0.8);
+            spawnFloatingText("MISS!", gameState.mouseX, gameState.mouseY - 30, '#dc2626');
+            gameState.combo = 0;
+            updateUI();
+        }
+    }
+
+    function updateUI() {
+        document.getElementById('scoreValue').innerText = gameState.score;
+        const comboBox = document.getElementById('comboBox');
+        const comboVal = document.getElementById('comboValue');
+        
+        if (gameState.combo > 1) {
+            comboBox.classList.add('active');
+            comboVal.innerText = gameState.combo + "x";
+        } else {
+            comboBox.classList.remove('active');
+        }
+    }
+
+    function winGame() {
+        gameState.active = false;
+        playVoiceLocal("Metropolis secured. Final victory achieved.");
+        document.getElementById('winScreen').classList.add('modal-animate');
+        document.getElementById('winScreen').style.display = 'block';
+        document.getElementById('finalScore').innerText = `Score: ${gameState.score}`;
+    }
+
+    // --- DRAWING ---
+    function draw() {
+        ctx.save();
+        if (gameState.shake > 0) {
+            const dx = (Math.random() - 0.5) * gameState.shake;
+            const dy = (Math.random() - 0.5) * gameState.shake;
+            ctx.translate(dx, dy);
+        }
+
+        drawSky();
+        drawRoad();
+        
+        objects.buildings.forEach(b => drawBuilding(b, gameState.height * 0.35));
+        objects.anomalies.forEach(a => drawAnomaly(a));
+
+        if (gameState.active) {
+            drawGhost(ghost.x, ghost.y + ghost.hoverOffset);
+        }
+
+        // Draw particles
+        objects.particles.forEach(p => {
+            ctx.globalAlpha = p.life;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+        });
+
+        // Draw texts
+        objects.floatingTexts.forEach(t => {
+            ctx.save();
+            ctx.translate(t.x, t.y);
+            ctx.scale(t.scale, t.scale);
+            ctx.globalAlpha = t.life;
+            ctx.fillStyle = t.color;
+            ctx.font = "900 30px 'Orbitron'";
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 2;
+            ctx.strokeText(t.text, 0, 0);
+            ctx.fillText(t.text, 0, 0);
+            ctx.restore();
+        });
+
+        drawHunter();
+        drawCrosshair();
+
+        ctx.restore();
+    }
+
+    function drawSky() {
+        const horizonY = gameState.height * 0.35;
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+        skyGrad.addColorStop(0, COLORS.skyTop);
+        skyGrad.addColorStop(1, COLORS.skyBot);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, gameState.width, horizonY);
+
+        ctx.fillStyle = COLORS.sun;
+        ctx.shadowBlur = 80;
+        ctx.shadowColor = COLORS.sunGlow;
+        ctx.beginPath();
+        ctx.arc(150, 80, 60, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+    }
+
+    function drawRoad() {
+        const horizonY = gameState.height * 0.35;
+        ctx.fillStyle = COLORS.roadBg; 
+        ctx.fillRect(0, horizonY, gameState.width, gameState.height - horizonY);
+
+        const centerX = gameState.width / 2;
+        const roadTopW = 20; // Reusing logic but scaling for fullscreen
+        const roadBotW = gameState.width * 0.8; 
+
+        // Main Road
+        ctx.fillStyle = COLORS.roadMain;
+        ctx.beginPath();
+        ctx.moveTo(centerX - roadTopW, horizonY);
+        ctx.lineTo(centerX + roadTopW, horizonY);
+        ctx.lineTo(centerX + roadBotW, gameState.height);
+        ctx.lineTo(centerX - roadBotW, gameState.height);
+        ctx.fill();
+
+        // Lines
+        ctx.lineWidth = 4;
+        ctx.setLineDash([40, 50]);
+        ctx.lineDashOffset = -gameState.roadOffset;
+
+        // Center
+        ctx.strokeStyle = COLORS.roadLine;
+        ctx.beginPath();
+        ctx.moveTo(centerX, horizonY);
+        ctx.lineTo(centerX, gameState.height);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+    }
+
+    function drawBuilding(b, horizonY) {
+        const progress = (b.y - horizonY) / (gameState.height - horizonY);
+        const scale = 0.2 + (progress * 1.5);
+        const centerX = gameState.width / 2;
+        const maxOffset = gameState.width * 0.7;
+        const xPos = centerX + (maxOffset * scale * b.side);
+
+        ctx.save();
+        ctx.translate(xPos, b.y);
+        ctx.scale(scale, scale);
+
+        const bw = b.width;
+        const bh = b.height;
+
+        ctx.fillStyle = b.color;
+        ctx.fillRect(-bw/2, -bh, bw, bh);
+
+        // Simple shading
+        ctx.fillStyle = 'rgba(0,0,0,0.1)';
+        if (b.side === 1) ctx.fillRect(-bw/2, -bh, bw * 0.3, bh);
+        else ctx.fillRect(bw/2 - bw * 0.3, -bh, bw * 0.3, bh);
+
+        // Windows
+        ctx.fillStyle = b.windowColor;
+        const rows = 10;
+        const cols = 4;
+        const ww = (bw / cols) * 0.6;
+        const wh = (bh / rows) * 0.6;
+        
+        for(let r=1; r<rows; r++) {
+            for(let c=0; c<cols; c++) {
+                if(Math.random() > 0.1) {
+                    const wx = (-bw/2) + (c+0.5)*(bw/cols) - ww/2;
+                    const wy = (-bh) + r*(bh/rows) - wh/2;
+                    ctx.fillRect(wx, wy, ww, wh);
+                }
+            }
+        }
+        ctx.restore();
+    }
+
+    function drawAnomaly(a) {
+        ctx.save();
+        ctx.translate(a.x, a.y);
+        a.rot += 0.05;
+        ctx.rotate(a.rot);
+        
+        ctx.strokeStyle = `hsl(${a.hue}, 100%, 50%)`;
+        ctx.lineWidth = 4;
+        ctx.globalAlpha = a.life;
+        
+        const r = ANOMALY_RADIUS;
+        ctx.strokeRect(-r, -r, r*2, r*2);
+        
+        ctx.rotate(a.rot * -2);
+        ctx.fillStyle = `hsla(${a.hue}, 100%, 50%, 0.3)`;
+        ctx.fillRect(-r/2, -r/2, r, r);
+        ctx.restore();
+    }
+
+    function drawGhost(x, y) {
+        ctx.save();
+        ctx.translate(x, y);
+        
+        // Provided style
+        ctx.globalAlpha = 0.08;
+        ctx.fillStyle = "white";
+        
+        ctx.beginPath();
+        ctx.arc(0, -10, 25, Math.PI, 0);
+        ctx.lineTo(25, 20);
+        for(let i=0; i<3; i++) {
+            ctx.quadraticCurveTo(25 - (i*16.6) - 8.3, 30, 25 - (i*16.6) - 16.6, 20);
+        }
+        ctx.lineTo(-25, -10);
+        ctx.fill();
+        
+        ctx.globalAlpha = 0.15;
+        ctx.fillStyle = "black";
+        ctx.beginPath();
+        ctx.arc(-8, -12, 4, 0, Math.PI*2);
+        ctx.arc(8, -12, 4, 0, Math.PI*2);
+        ctx.fill();
+        
+        ctx.restore();
+    }
+
+    function drawHunter() {
+        const centerX = gameState.width / 2;
+        const bottomY = gameState.height;
+        const angle = Math.atan2(gameState.mouseY - bottomY, gameState.mouseX - centerX);
+        
+        ctx.save();
+        ctx.translate(centerX, bottomY);
+        
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(0, 0, 70, Math.PI, 0);
+        ctx.fill();
+        ctx.strokeStyle = "#00d2ff";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.rotate(angle + Math.PI/2);
+
+        const recoil = (gameState.shake > 2) ? 15 : 0;
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(-25, -110 + recoil, 50, 100);
+        ctx.fillStyle = "#2563eb";
+        ctx.fillRect(-10, -110 + recoil, 20, 100);
+
+        ctx.restore();
+    }
+
+    function drawCrosshair() {
+        const x = gameState.mouseX;
+        const y = gameState.mouseY;
+
+        ctx.save();
+        ctx.translate(x, y);
+        
+        ctx.strokeStyle = COLORS.crosshairRing;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 20, 0, Math.PI*2);
+        ctx.stroke();
+
+        ctx.fillStyle = COLORS.crosshair;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI*2);
+        ctx.fill();
+        
+        ctx.restore();
+    }
+
+    function gameLoop() {
+        update();
+        draw();
+        requestAnimationFrame(gameLoop);
+    }
+
+    // Input
+    canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        gameState.mouseX = e.clientX - rect.left;
+        gameState.mouseY = e.clientY - rect.top;
+    });
+
+    canvas.addEventListener('mousedown', handleClick);
+    
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        gameState.mouseX = e.touches[0].clientX - rect.left;
+        gameState.mouseY = e.touches[0].clientY - rect.top;
+    }, {passive: false});
+
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        gameState.mouseX = e.touches[0].clientX - rect.left;
+        gameState.mouseY = e.touches[0].clientY - rect.top;
+        handleClick(e);
+    }, {passive: false});
+
+</script>
+</body>
+</html>
